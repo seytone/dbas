@@ -12,7 +12,7 @@ Route::get('change_password', 'Auth\ChangePasswordController@showChangePasswordF
 Route::patch('change_password', 'Auth\ChangePasswordController@changePassword')->name('auth.change_password_patch');
 
 // Acciones Administrador
-Route::group(['middleware' => ['auth'], 'prefix' => 'admin/', 'as' => 'admin.'], function ()
+Route::group(['middleware' => ['auth', 'renewals.digest'], 'prefix' => 'admin/', 'as' => 'admin.'], function ()
 {
 	Route::match(['get', 'post'], 'dashboard', 'Admin\DashboardController@index')->name('dashboard');
 	Route::post('commission_pay', 'Admin\DashboardController@payCommission')->name('commission.pay');
@@ -84,6 +84,30 @@ Route::group(['middleware' => ['auth'], 'prefix' => 'admin/', 'as' => 'admin.'],
 		Route::put('{type}/{document}', 'Admin\AdministrativeDocumentsController@update')->name('update');
 		Route::get('{type}/{document}/pdf', 'Admin\AdministrativeDocumentsController@pdf')->name('pdf');
 		Route::delete('{type}/{document}', 'Admin\AdministrativeDocumentsController@destroy')->name('destroy');
+	});
+	// Renovaciones. Las rutas fijas van antes del resource para que
+	// "renewals/{renewal}" no las capture.
+	Route::group(['middleware' => ['can:manage_renewals']], function () {
+		Route::get('renewals/pending', 'Admin\RenewalsController@pending')->name('renewals.pending');
+		Route::get('renewals/history', 'Admin\RenewalsController@history')->name('renewals.history');
+		Route::get('renewals/documents', 'Admin\RenewalsController@documents')->name('renewals.documents');
+		Route::delete('renewals/mass_destroy', 'Admin\RenewalsController@massDestroy')->name('renewals.mass_destroy');
+
+		Route::get('renewals/digests', 'Admin\RenewalDigestsController@index')->name('renewals.digests.index');
+		Route::post('renewals/digests/read', 'Admin\RenewalDigestsController@readAll')->name('renewals.digests.read_all');
+		Route::get('renewals/digests/{digest}', 'Admin\RenewalDigestsController@show')->name('renewals.digests.show');
+
+		Route::group(['middleware' => ['can:manage_renewals_config']], function () {
+			Route::get('renewals/settings', 'Admin\RenewalSettingsController@edit')->name('renewals.settings.edit');
+			Route::put('renewals/settings', 'Admin\RenewalSettingsController@update')->name('renewals.settings.update');
+			Route::get('renewals/import', 'Admin\RenewalImportController@create')->name('renewals.import.create');
+			Route::get('renewals/import/template', 'Admin\RenewalImportController@template')->name('renewals.import.template');
+			Route::post('renewals/import', 'Admin\RenewalImportController@preview')->name('renewals.import.preview');
+			Route::post('renewals/import/confirm', 'Admin\RenewalImportController@confirm')->name('renewals.import.confirm');
+		});
+
+		Route::post('renewals/{renewal}/manage', 'Admin\RenewalsController@manage')->name('renewals.manage');
+		Route::resource('renewals', 'Admin\RenewalsController');
 	});
 	Route::delete('clients_mass_destroy', 'Admin\ClientsController@massDestroy')->name('clients.mass_destroy');
 	Route::delete('brands_mass_destroy', 'Admin\BrandsController@massDestroy')->name('brands.mass_destroy');

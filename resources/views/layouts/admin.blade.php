@@ -72,7 +72,15 @@
             @endif
         </ul>
 
-        <div class="pull-right text-right px-3">
+        <div class="pull-right text-right px-3 text-nowrap">
+        @can('manage_renewals')
+            <a class="mr-3 position-relative" href="{{ route('admin.renewals.digests.index') }}" title="Notificaciones de renovaciones">
+                <i class="fas fa-fw fa-bell"></i>
+                @if($renewalsUnread > 0)
+                    <span class="badge badge-pill badge-danger">{{ $renewalsUnread }}</span>
+                @endif
+            </a>
+        @endcan
         <b class="d-none d-md-inline mr-sm-2">{{ Auth::user()->getFullname() }}</b>
         <a class="d-none d-md-inline" href="#" onclick="event.preventDefault(); document.getElementById('logoutform').submit();">
             <i class="nav-icon fas fa-fw fa-sign-out-alt"></i>

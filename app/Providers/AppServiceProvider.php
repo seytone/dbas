@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
+use App\Http\View\RenewalsComposer;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -16,6 +18,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         Schema::defaultStringLength(191);
+
+        // Contadores del módulo de renovaciones (menú y campana).
+        View::composer(['partials.menu', 'layouts.admin'], RenewalsComposer::class);
+        View::composer('admin.renewals._panel', RenewalsComposer::class . '@panel');
 
     }
 

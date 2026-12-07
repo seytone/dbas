@@ -2,8 +2,7 @@
 
 namespace App\Console;
 
-use App\Jobs\EventFinished;
-use App\Jobs\EventReminder;
+use App\Console\Commands\GenerateRenewalDigest;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -15,7 +14,7 @@ class Kernel extends ConsoleKernel
      * @var array
      */
     protected $commands = [
-        //
+        GenerateRenewalDigest::class,
     ];
 
     /**
@@ -26,8 +25,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->job(new EventReminder)->daily()->at('5:00');
-        $schedule->job(new EventFinished)->hourly();
+        $schedule->command('renewals:digest')->dailyAt('06:00')->timezone(config('renewals.timezone'));
     }
 
     /**

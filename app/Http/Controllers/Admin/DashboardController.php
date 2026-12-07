@@ -37,7 +37,7 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
 		if (! Gate::allows('view_dashboard')) {
-            return redirect()->route('admin.help');
+            return redirect()->route(Gate::allows('manage_renewals') ? 'admin.renewals.pending' : 'admin.help');
         }
 		
 		$where = [];

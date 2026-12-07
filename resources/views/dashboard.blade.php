@@ -82,6 +82,9 @@
 			@endcan
 			<div class="col-12"><hr></div>
 		</div>
+		@can('manage_renewals')
+			@include('admin.renewals._panel')
+		@endcan
 		@can('manage_sales')
 			<div class="row stats">
 				<div class="col-12 col-sm-4 col-md-3 col-lg-3 col-xl-3" id="stats-ventas">

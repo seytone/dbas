@@ -28,6 +28,9 @@ class RoleSeeder extends Seeder
         $admin->givePermissionTo('manage_profile');
         $admin->givePermissionTo('report_sales');
         $admin->givePermissionTo('manage_quotations');
+        // Los crea la migración add_renewals_permissions.
+        $admin->givePermissionTo('manage_renewals');
+        $admin->givePermissionTo('manage_renewals_config');
 
 		$manager = Role::create(['name' => 'Coordinador']);
 		$manager->givePermissionTo('view_dashboard');
