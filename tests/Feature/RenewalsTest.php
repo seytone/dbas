@@ -107,6 +107,7 @@ class RenewalsTest extends TestCase
 		$this->get('/admin/renewals/advanced')->assertSee('settings-modal')->assertSee('Historial por cliente')->assertSee('Resúmenes de renovaciones');
 		$this->get('/admin/renewals/history')->assertRedirect(route('admin.renewals.advanced'));
 		$this->get('/admin/renewals/export')->assertOk();
+		$this->get('/admin/renewals')->assertDontSee('Exportar a Excel');
 		$this->get('/admin/dashboard')->assertOk()->assertSee('Renovaciones próximas')->assertSee('Cliente Acme');
 	}
 

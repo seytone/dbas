@@ -89,9 +89,6 @@
 	<div class="card">
 		<div class="card-header d-flex justify-content-between align-items-center">
 			<span>{{ $pendingView ? 'Pendientes por contactar' : 'Gestión de Renovaciones' }} <span class="badge badge-secondary ml-1">{{ $renewals->count() }}</span></span>
-			<a href="{{ route('admin.renewals.export', array_filter($filters)) }}" class="btn btn-sm btn-default border" title="Una hoja por marca, con lo que muestra el listado">
-				<i class="fa fa-file-excel-o mr-1"></i> Exportar a Excel
-			</a>
 		</div>
 		<div class="card-body">
 			@include('admin.renewals._table')

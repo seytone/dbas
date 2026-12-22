@@ -88,6 +88,7 @@ Route::group(['middleware' => ['auth', 'renewals.digest'], 'prefix' => 'admin/',
 	// Renovaciones. Las rutas fijas van antes del resource para que
 	// "renewals/{renewal}" no las capture.
 	Route::group(['middleware' => ['can:manage_renewals']], function () {
+		// Exportación sin botón en pantalla: solo por URL (acepta los mismos filtros que el listado).
 		Route::get('renewals/export', 'Admin\RenewalsController@export')->name('renewals.export');
 		Route::get('renewals/history', 'Admin\RenewalsController@history')->name('renewals.history');
 		Route::get('renewals/documents', 'Admin\RenewalsController@documents')->name('renewals.documents');
