@@ -11,13 +11,30 @@
 		@php
 			$counts = $rows->countBy('result');
 			$labels = ['ok' => ['Se cargará', 'success'], 'duplicate' => ['Duplicada', 'secondary'], 'error' => ['Con error', 'danger']];
-			$show = function ($v) { return $v instanceof \DateTimeInterface ? $v->format('d/m/Y') : $v; };
+			$show = function ($v) {
+				// Las filas con error traen la fecha cruda: en Excel es un número de serie.
+				if (is_numeric($v) && $v > 20000 && $v < 80000)
+					$v = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($v);
+				return $v instanceof \DateTimeInterface ? $v->format('d/m/Y') : $v;
+			};
+			// Resumen sobre las filas que se cargarán: cada cliente o marca nueva se crea una sola vez.
+			$valid = $rows->where('result', 'ok');
+			$clients = $valid->groupBy('client_key')->map->first();
+			$newClients = $clients->where('new_client', true)->count();
+			$newBrands = $valid->where('new_brand', true)->pluck('data.brand')->unique()->sort()->values();
 			// Primero lo que requiere atención.
 			$sorted = $rows->sortBy(function ($r) { return ['error' => 0, 'duplicate' => 1, 'ok' => $r['messages'] ? 2 : 3][$r['result']]; });
 		@endphp
 		<div class="alert alert-warning">
 			<b>Vista previa: todavía no se ha guardado nada.</b>
 			Se cargarán {{ $counts->get('ok', 0) }} registros. Se omitirán {{ $counts->get('duplicate', 0) }} duplicados y {{ $counts->get('error', 0) }} con errores.
+			@if($clients->isNotEmpty())
+				<br>Clientes: {{ $clients->count() }} distintos, {{ $clients->count() - $newClients }} ya registrados y {{ $newClients }} nuevos.
+				Cada cliente nuevo se crea una sola vez, aunque aparezca en varias filas.
+			@endif
+			@if($newBrands->isNotEmpty())
+				<br>Marcas nuevas que se crearán: {{ $newBrands->implode(', ') }}.
+			@endif
 		</div>
 		<div class="mb-3">
 			@if($counts->get('ok', 0) > 0)

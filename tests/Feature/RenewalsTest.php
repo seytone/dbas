@@ -347,7 +347,8 @@ class RenewalsTest extends TestCase
 		]);
 		$upload = new UploadedFile($path, 'h.xlsx', null, null, true);
 		$before = Client::count();
-		$this->post('/admin/renewals/import', ['excel' => $upload])->assertOk()->assertSee('Se cargarán 3 registros')->assertSee('1 duplicados y 2 con errores');
+		$this->post('/admin/renewals/import', ['excel' => $upload])->assertOk()->assertSee('Se cargarán 3 registros')->assertSee('1 duplicados y 2 con errores')
+			->assertSee('Clientes: 2 distintos, 0 ya registrados y 2 nuevos');
 		$this->assertSame($before, Client::count(), 'la vista previa no guarda nada');
 
 		$this->post('/admin/renewals/import/confirm')->assertRedirect(route('admin.renewals.index'));

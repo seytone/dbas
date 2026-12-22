@@ -97,6 +97,10 @@ class RenewalImportService
 				'data' => $data,
 				'result' => $duplicate ? 'duplicate' : 'ok',
 				'messages' => $duplicate ? ['Ya está registrada o repetida en el archivo'] : $warnings,
+				// Para el resumen de la vista previa.
+				'client_key' => $match['client'] ? 'id:' . $match['client']->id : 'doc:' . ClientMatcher::normalize($data['document']),
+				'new_client' => ! $match['client'],
+				'new_brand' => ! $brand,
 			]);
 		});
 	}
