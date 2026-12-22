@@ -29,6 +29,8 @@ class RenewalImportController extends Controller
 	 */
 	public function preview(Request $request, RenewalImportService $importer)
 	{
+		$this->extendTimeLimit();
+
 		$request->validate(['excel' => 'required|file|mimes:xlsx,xls|max:5120'], [], ['excel' => 'archivo Excel']);
 
 		$this->discard($request);
@@ -49,6 +51,8 @@ class RenewalImportController extends Controller
 
 	public function confirm(Request $request, RenewalImportService $importer)
 	{
+		$this->extendTimeLimit();
+
 		$file = $request->session()->get(self::SESSION_KEY);
 
 		if (! $file || ! Storage::disk('local')->exists($file))
@@ -67,6 +71,16 @@ class RenewalImportController extends Controller
 			'Importación completada: %d registros cargados y %d períodos siguientes generados. Omitidos: %d duplicados y %d con errores.',
 			$result['imported'], $result['generated'], $result['duplicates'], $result['errors']
 		));
+	}
+
+	/**
+	 * Un Excel grande con miles de clientes registrados puede pasar de los 30 s
+	 * por defecto en un hosting compartido.
+	 */
+	protected function extendTimeLimit(): void
+	{
+		if (function_exists('set_time_limit'))
+			@set_time_limit(300);
 	}
 
 	protected function discard(Request $request): void

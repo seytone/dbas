@@ -321,6 +321,15 @@ class RenewalsTest extends TestCase
 		$this->assertNull($m->find('V-40111222-3')['client']);
 		$this->assertSame($b->id, $m->find('V-87.654.321')['client']->id);
 		$this->assertNotNull($m->find('V-87.654.321')['warning']);
+
+		// Dos clientes con el mismo RIF: se usa el más antiguo y se avisa.
+		$c = $this->client('J-40999888-1');
+		$this->client('J409998881');
+		$dup = (new ClientMatcher)->find('j-40999888-1');
+		$this->assertSame($c->id, $dup['client']->id);
+		$this->assertStringContainsString('Hay 2 clientes', $dup['warning']);
+		// Ambos con letra distinta: personas distintas.
+		$this->assertNull((new ClientMatcher)->find('V-40999888-1')['client']);
 	}
 
 	protected function excel(array $rows): string

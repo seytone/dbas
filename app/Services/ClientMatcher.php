@@ -3,26 +3,57 @@
 namespace App\Services;
 
 use App\Models\Client;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
  * Finds registered clients by RIF / cédula regardless of how it was typed
  * ("J-12345678-9", "J123456789", "j 12.345.678-9").
+ *
+ * The clients are indexed once by document, so each lookup is direct even
+ * with thousands of clients and rows.
  */
 class ClientMatcher
 {
-	/** @var Collection */
-	protected $clients;
+	/** @var array normalized document => Client[] (oldest first) */
+	protected $byDocument = [];
+
+	/** @var array document number without letter => Client[] (oldest first) */
+	protected $byNumber = [];
+
+	/** @var int */
+	protected $count = 0;
 
 	public function __construct()
 	{
-		$this->clients = Client::orderBy('id')->get();
+		foreach (Client::orderBy('id')->get() as $client)
+			$this->index($client);
 	}
 
 	public static function normalize($document): string
 	{
 		return preg_replace('/[^A-Z0-9]/', '', Str::upper(Str::ascii((string) $document)));
+	}
+
+	protected static function number(string $normalized): string
+	{
+		return ltrim($normalized, 'VEJGPC');
+	}
+
+	protected static function hasLetter(string $normalized): bool
+	{
+		return ctype_alpha(substr($normalized, 0, 1));
+	}
+
+	protected function index(Client $client): void
+	{
+		$doc = static::normalize($client->document);
+		$this->count++;
+		if ($doc === '')
+			return;
+
+		$this->byDocument[$doc][] = $client;
+		if (($number = static::number($doc)) !== '')
+			$this->byNumber[$number][] = $client;
 	}
 
 	/**
@@ -34,30 +65,24 @@ class ClientMatcher
 		if ($doc === '')
 			return ['client' => null, 'warning' => null];
 
-		$exact = $this->clients->filter(function ($c) use ($doc) {
-			return static::normalize($c->document) === $doc;
-		});
-
-		if ($exact->isNotEmpty())
+		if ($exact = $this->byDocument[$doc] ?? null)
 			return [
-				'client' => $exact->first(),
-				'warning' => $exact->count() > 1 ? 'Hay ' . $exact->count() . ' clientes con este RIF; se usará el más antiguo' : null,
+				'client' => $exact[0],
+				'warning' => count($exact) > 1 ? 'Hay ' . count($exact) . ' clientes con este RIF; se usará el más antiguo' : null,
 			];
 
 		// Mismo número pero uno de los dos sin la letra inicial. Si ambos
 		// tienen letra y difiere (V / J), son personas distintas.
-		$number = ltrim($doc, 'VEJGPC');
-		$hasLetter = ctype_alpha(substr($doc, 0, 1));
-		$loose = $this->clients->filter(function ($c) use ($number, $hasLetter) {
-			$other = static::normalize($c->document);
-			return $hasLetter !== ctype_alpha(substr($other, 0, 1))
-				&& $number !== '' && ltrim($other, 'VEJGPC') === $number;
-		});
+		$number = static::number($doc);
+		$hasLetter = static::hasLetter($doc);
+		$loose = array_values(array_filter($this->byNumber[$number] ?? [], function ($c) use ($hasLetter) {
+			return $hasLetter !== static::hasLetter(static::normalize($c->document));
+		}));
 
-		if ($loose->count() === 1)
+		if (count($loose) === 1)
 			return [
-				'client' => $loose->first(),
-				'warning' => 'Coincide con "' . $loose->first()->title . '" (' . $loose->first()->document . ') salvo por la letra del RIF',
+				'client' => $loose[0],
+				'warning' => 'Coincide con "' . $loose[0]->title . '" (' . $loose[0]->document . ') salvo por la letra del RIF',
 			];
 
 		return ['client' => null, 'warning' => null];
@@ -73,14 +98,14 @@ class ClientMatcher
 			return $client;
 
 		$client = Client::create([
-			'code' => 'CLI-' . time() . '-' . ($this->clients->count() + 1),
+			'code' => 'CLI-' . time() . '-' . ($this->count + 1),
 			'title' => $data['title'],
 			'document' => $data['document'],
 			'email' => $data['email'] ?? null,
 			'phone' => $data['phone'] ?? null,
 			'address' => $data['address'] ?? null,
 		]);
-		$this->clients->push($client);
+		$this->index($client);
 
 		return $client;
 	}
