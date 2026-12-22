@@ -88,18 +88,20 @@ Route::group(['middleware' => ['auth', 'renewals.digest'], 'prefix' => 'admin/',
 	// Renovaciones. Las rutas fijas van antes del resource para que
 	// "renewals/{renewal}" no las capture.
 	Route::group(['middleware' => ['can:manage_renewals']], function () {
-		Route::get('renewals/pending', 'Admin\RenewalsController@pending')->name('renewals.pending');
+		Route::get('renewals/export', 'Admin\RenewalsController@export')->name('renewals.export');
 		Route::get('renewals/history', 'Admin\RenewalsController@history')->name('renewals.history');
 		Route::get('renewals/documents', 'Admin\RenewalsController@documents')->name('renewals.documents');
 		Route::delete('renewals/mass_destroy', 'Admin\RenewalsController@massDestroy')->name('renewals.mass_destroy');
 
-		Route::get('renewals/digests', 'Admin\RenewalDigestsController@index')->name('renewals.digests.index');
+		// "Avanzado": historial por cliente, resúmenes y configuración.
+		Route::get('renewals/advanced', 'Admin\RenewalDigestsController@index')->name('renewals.advanced');
 		Route::post('renewals/digests/read', 'Admin\RenewalDigestsController@readAll')->name('renewals.digests.read_all');
 		Route::get('renewals/digests/{digest}', 'Admin\RenewalDigestsController@show')->name('renewals.digests.show');
 
 		Route::group(['middleware' => ['can:manage_renewals_config']], function () {
-			Route::get('renewals/settings', 'Admin\RenewalSettingsController@edit')->name('renewals.settings.edit');
 			Route::put('renewals/settings', 'Admin\RenewalSettingsController@update')->name('renewals.settings.update');
+			// Importación del histórico: sin enlace en el menú. Se usa una
+			// sola vez para la carga inicial y luego se retira.
 			Route::get('renewals/import', 'Admin\RenewalImportController@create')->name('renewals.import.create');
 			Route::get('renewals/import/template', 'Admin\RenewalImportController@template')->name('renewals.import.template');
 			Route::post('renewals/import', 'Admin\RenewalImportController@preview')->name('renewals.import.preview');

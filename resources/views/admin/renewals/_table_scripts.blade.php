@@ -27,14 +27,9 @@
 		};
 
 		$('.datatable-renewals').DataTable({
-			order: [[ 1, 'asc' ]],
+			// El Excel se descarga desde el servidor (una hoja por marca).
+			order: [[ 1, @json($order ?? 'asc') ]],
 			buttons: [
-				{
-					extend: 'excel',
-					className: 'btn-default',
-					text: '<i class="fa fa-file-excel-o mr-1"></i> Exportar a Excel',
-					exportOptions: { columns: ':visible' }
-				},
 				{
 					extend: 'colvis',
 					className: 'btn-default',

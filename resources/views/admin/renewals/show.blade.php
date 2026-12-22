@@ -2,12 +2,12 @@
 @section('content')
 	<div class="row mb-3">
 		<div class="col-md-7">
-			<h1>{{ $renewal->client_title }}</h1>
+			<h1>{{ $renewal->client_name }}</h1>
 			<span class="badge badge-{{ $renewal->status_badge }}">{{ $renewal->status_label }}</span>
 			@include('admin.renewals._due')
 		</div>
 		<div class="col-md-5 text-md-right">
-			<button type="button" class="btn btn-success btn-manage" data-url="{{ route('admin.renewals.manage', $renewal) }}" data-status="{{ $renewal->status }}" data-title="{{ $renewal->client_title }} — {{ $renewal->product_title }}">
+			<button type="button" class="btn btn-success btn-manage" data-url="{{ route('admin.renewals.manage', $renewal) }}" data-status="{{ $renewal->status }}" data-title="{{ $renewal->client_name }} — {{ $renewal->product_title }}">
 				<i class="fa fa-comments mr-1"></i> Gestionar
 			</button>
 			<a href="{{ route('admin.renewals.edit', $renewal) }}" class="btn btn-warning"><i class="fa fa-wrench mr-1"></i> Editar</a>

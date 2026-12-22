@@ -11,6 +11,7 @@ use App\Services\ClientMatcher;
 use App\Services\RenewalDigestService;
 use App\Services\RenewalImportService;
 use App\Services\RenewalService;
+use App\Support\DisplayName;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -90,8 +91,8 @@ class RenewalsTest extends TestCase
 		$this->get('/admin/dashboard')->assertOk()->assertDontSee('Renovaciones próximas');
 
 		$this->actingAs($this->user());
-		$this->get('/admin/renewals/settings')->assertForbidden();
 		$this->put('/admin/renewals/settings')->assertForbidden();
+		$this->get('/admin/renewals/advanced')->assertOk()->assertDontSee('settings-modal');
 		$this->get('/admin/renewals/import')->assertForbidden();
 	}
 
@@ -99,17 +100,20 @@ class RenewalsTest extends TestCase
 	{
 		$this->actingAs($this->user(['manage_renewals', 'manage_renewals_config', 'view_dashboard']));
 		$renewal = $this->renewal();
-		$routes = ['', '/pending', '/history', '/history?client_id=' . $renewal->client_id, '/create', '/' . $renewal->id, "/$renewal->id/edit", '/digests', '/settings', '/import', '/documents?client_id=' . $renewal->client_id];
+		$routes = ['', '?view=all', '?client=' . $renewal->client_id, '/advanced', '/history?client_id=' . $renewal->client_id, '/create', '/' . $renewal->id, "/$renewal->id/edit", '/import', '/documents?client_id=' . $renewal->client_id];
 		foreach ($routes as $route)
 			$this->get('/admin/renewals' . $route)->assertOk();
 		$this->get('/admin/renewals/import/template')->assertOk();
-		$this->get('/admin/dashboard')->assertOk()->assertSee('Renovaciones próximas')->assertSee('Cliente ACME');
+		$this->get('/admin/renewals/advanced')->assertSee('settings-modal')->assertSee('Historial por cliente')->assertSee('Resúmenes de renovaciones');
+		$this->get('/admin/renewals/history')->assertRedirect(route('admin.renewals.advanced'));
+		$this->get('/admin/renewals/export')->assertOk();
+		$this->get('/admin/dashboard')->assertOk()->assertSee('Renovaciones próximas')->assertSee('Cliente Acme');
 	}
 
-	public function testUserWithoutDashboardLandsOnPending()
+	public function testUserWithoutDashboardLandsOnRenewals()
 	{
 		$this->actingAs($this->user(['manage_renewals']));
-		$this->get('/admin/dashboard')->assertRedirect(route('admin.renewals.pending'));
+		$this->get('/admin/dashboard')->assertRedirect(route('admin.renewals.index'));
 	}
 
 	public function testCreateWithNewClientReusesExistingRif()
@@ -148,10 +152,18 @@ class RenewalsTest extends TestCase
 		$this->actingAs($this->user());
 		$this->renewal(['product_title' => 'PROD-DIC']);
 		$this->renewal(['product_title' => 'PROD-ENE', 'renews_at' => '2027-01-31', 'status' => 'in_progress']);
-		$this->get('/admin/renewals?month=2027-01')->assertSee('PROD-ENE')->assertDontSee('PROD-DIC');
-		$this->get('/admin/renewals?status=pending')->assertSee('PROD-DIC')->assertDontSee('PROD-ENE');
-		$this->get('/admin/renewals?start_date=2026-12-21&final_date=2027-02-01')->assertSee('PROD-ENE')->assertDontSee('PROD-DIC');
-		$this->get('/admin/renewals?brand=999999')->assertDontSee('PROD-DIC');
+		$other = $this->renewal(['product_title' => 'PROD-OTRO', 'renews_at' => '2027-03-01']);
+		// Por defecto, solo las pendientes dentro de la ventana.
+		$this->get('/admin/renewals')->assertSee('PROD-DIC')->assertDontSee('PROD-ENE');
+		$this->get('/admin/renewals?view=all')->assertSee('PROD-DIC')->assertSee('PROD-ENE');
+		$this->get('/admin/renewals?view=all&month=2027-01')->assertSee('PROD-ENE')->assertDontSee('PROD-DIC');
+		$this->get('/admin/renewals?view=all&status=pending')->assertSee('PROD-DIC')->assertDontSee('PROD-ENE');
+		$this->get('/admin/renewals?view=all&start_date=2026-12-21&final_date=2027-02-01')->assertSee('PROD-ENE')->assertDontSee('PROD-DIC');
+		$this->get('/admin/renewals?view=all&brand=999999')->assertDontSee('PROD-DIC');
+		$this->get('/admin/renewals?view=all&client=' . $other->client_id)->assertSee('PROD-OTRO')->assertDontSee('PROD-DIC');
+		// La marca con renovaciones muestra su cantidad; las vacías salen deshabilitadas.
+		Brand::firstOrCreate(['title' => 'Marca Sin Uso'], ['description' => 'x']);
+		$this->get('/admin/renewals')->assertSee('ESET (3)')->assertSee('disabled>Marca Sin Uso', false);
 	}
 
 	public function testRenewedCreatesExactlyOneNextPeriod()
@@ -217,7 +229,7 @@ class RenewalsTest extends TestCase
 		$this->assertSame(1, $user->unreadNotifications()->count());
 		$this->assertSame(0, $outsider->notifications()->count());
 
-		$this->get(route('admin.renewals.digests.show', RenewalDigest::first()))->assertOk()->assertSee('Cliente ACME');
+		$this->get(route('admin.renewals.digests.show', RenewalDigest::first()))->assertOk()->assertSee('Cliente Acme');
 		$this->assertSame(0, $user->unreadNotifications()->count());
 
 		Carbon::setTestNow('2026-12-13 15:00:00');
@@ -237,13 +249,13 @@ class RenewalsTest extends TestCase
 		$this->actingAs($user);
 		$this->renewal(['renews_at' => '2027-01-05', 'product_title' => 'VENTANA']);
 		$data = ['window_days' => 15, 'digest_frequency' => 'custom', 'digest_start_date' => '2026-12-07', 'digest_users' => [$user->id]];
-		$this->put('/admin/renewals/settings', $data)->assertSessionHasErrors('digest_every_days');
+		$this->put('/admin/renewals/settings', $data)->assertSessionHasErrors('digest_every_days', null, 'settings');
 		$this->put('/admin/renewals/settings', $data + ['digest_every_days' => 3])->assertSessionHasNoErrors();
 		$this->assertSame(3, RenewalSetting::current()->digestDays());
 		$this->assertFalse(RenewalSetting::current()->digest_enabled);
-		$this->get('/admin/renewals/pending')->assertDontSee('VENTANA');
-		$this->put('/admin/renewals/settings', ['window_days' => 30, 'digest_every_days' => 3] + $data);
-		$this->get('/admin/renewals/pending')->assertSee('VENTANA');
+		$this->get('/admin/renewals')->assertDontSee('VENTANA');
+		$this->put('/admin/renewals/settings', ['window_days' => 30, 'digest_every_days' => 3] + $data)->assertRedirect(route('admin.renewals.advanced'));
+		$this->get('/admin/renewals')->assertSee('VENTANA');
 	}
 
 	public function testDeletedRecords()
@@ -252,10 +264,52 @@ class RenewalsTest extends TestCase
 		$r = $this->renewal();
 		$this->manage($r, ['status' => 'renewed']);
 		Client::find($r->client_id)->delete();
-		foreach (['', '/pending', "/$r->id", "/$r->id/edit", '/history?client_id=' . $r->client_id] as $route)
+		foreach (['', '?view=all', '/export?view=all', "/$r->id", "/$r->id/edit", '/history?client_id=' . $r->client_id] as $route)
 			$this->get('/admin/renewals' . $route)->assertOk();
 		$this->delete('/admin/renewals/mass_destroy', ['ids' => Renewal::pluck('id')->all()])->assertNoContent();
 		$this->assertSame(0, Renewal::count());
+	}
+
+	public function testClientNamesAreNormalizedOnScreen()
+	{
+		$this->assertSame('Todo Tractor C.A.', DisplayName::format('TODO TRACTOR C.A.'));
+		$this->assertSame('M.Q.Suministros, C.A', DisplayName::format('M.Q.SUMINISTROS,C.A'));
+		$this->assertSame('Ac Fomento del Desarrollo Popular', DisplayName::format('Ac Fomento del desarrollo popular'));
+		$this->assertSame('Grupo 3D, S.R.L.', DisplayName::format('grupo 3D, s.r.l.'));
+		$this->assertSame('Jordan Bracho', DisplayName::format('  jordan   BRACHO '));
+
+		$this->actingAs($this->user());
+		$client = Client::create(['code' => uniqid(), 'title' => 'INVERSIONES PEREZ C.A', 'document' => 'J-40000001-1']);
+		$this->renewal(['client_id' => $client->id]);
+		$this->get('/admin/renewals')->assertSee('Inversiones Perez C.A')->assertDontSee('INVERSIONES PEREZ');
+		// El dato guardado no cambia.
+		$this->assertSame('INVERSIONES PEREZ C.A', $client->fresh()->title);
+	}
+
+	public function testExportHasOneSheetPerBrand()
+	{
+		$this->actingAs($this->user());
+		$kaspersky = Brand::firstOrCreate(['title' => 'Kaspersky'], ['description' => 'x'])->id;
+		$this->renewal(['product_title' => 'NOD32 VIEJO', 'dispatched_at' => '2025-11-03', 'renews_at' => '2026-11-03', 'trello' => 'https://trello.com/c/abc']);
+		$this->renewal(['product_title' => 'NOD32 NUEVO', 'dispatched_at' => '2025-12-20', 'renews_at' => '2026-12-20', 'status' => 'renewed', 'notes' => '=1+1']);
+		$this->renewal(['product_title' => 'KES', 'brand_id' => $kaspersky]);
+
+		$this->get('/admin/renewals/export?view=all&brand=999999')->assertRedirect();
+		$file = $this->get('/admin/renewals/export?view=all')->assertOk()->getFile()->getPathname();
+		$book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+
+		$this->assertSame(['ESET', 'Kaspersky'], $book->getSheetNames());
+		$sheet = $book->getSheet(0);
+		$this->assertSame('Control de renovación de licencias ESET', $sheet->getCell('A1')->getValue());
+		// Sección por mes de despacho, de la más reciente a la más antigua.
+		$this->assertSame('DICIEMBRE 2025', $sheet->getCell('A4')->getValue());
+		$this->assertSame('NOD32 NUEVO', $sheet->getCell('C5')->getValue());
+		$this->assertSame('Renovado', $sheet->getCell('H5')->getValue());
+		$this->assertSame('=1+1', $sheet->getCell('J5')->getValue());
+		$this->assertSame('s', $sheet->getCell('J5')->getDataType());
+		$this->assertSame('NOVIEMBRE 2025', $sheet->getCell('A6')->getValue());
+		$this->assertSame('https://trello.com/c/abc', $sheet->getCell('I7')->getHyperlink()->getUrl());
+		$this->assertSame('03/11/2025', $sheet->getCell('F7')->getFormattedValue());
 	}
 
 	public function testClientMatcher()

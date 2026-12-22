@@ -7,28 +7,17 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 use App\Models\RenewalSetting;
-use App\Services\RenewalDigestService;
-use App\User;
-use Spatie\Permission\Models\Role;
 
 class RenewalSettingsController extends Controller
 {
-	public function edit(RenewalDigestService $digests)
-	{
-		$settings = RenewalSetting::current();
-		// Solo se ofrecen destinatarios que puedan abrir el módulo.
-		$users = User::permission('manage_renewals')->where('active', true)->orderBy('name')->get();
-		$roles = Role::with('permissions')->orderBy('name')->get()->filter(function ($role) {
-			return $role->hasPermissionTo('manage_renewals');
-		});
-		$recipients = $digests->recipients($settings);
-
-		return view('admin.renewals.settings', compact('settings', 'users', 'roles', 'recipients'));
-	}
-
+	/**
+	 * The form lives in a modal of the digests screen (see
+	 * RenewalDigestsController). Its errors go to their own bag so the modal
+	 * can open again by itself.
+	 */
 	public function update(Request $request)
 	{
-		$data = $request->validate([
+		$data = $request->validateWithBag('settings', [
 			'window_days' => 'required|integer|min:1|max:365',
 			'digest_frequency' => ['required', Rule::in(array_keys(config('renewals.frequencies')))],
 			'digest_every_days' => 'nullable|required_if:digest_frequency,custom|integer|min:1|max:365',
@@ -50,6 +39,6 @@ class RenewalSettingsController extends Controller
 
 		RenewalSetting::current()->update($data);
 
-		return redirect()->route('admin.renewals.settings.edit')->with('message', 'Configuración de renovaciones actualizada.');
+		return redirect()->route('admin.renewals.advanced')->with('message', 'Configuración de renovaciones actualizada.');
 	}
 }

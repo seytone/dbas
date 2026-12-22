@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\RenewalsExport;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Response;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ use App\Services\ClientMatcher;
 use App\Services\RenewalService;
 
 use Carbon\Carbon;
+use Maatwebsite\Excel\Facades\Excel;
 
 class RenewalsController extends Controller
 {
@@ -31,62 +33,51 @@ class RenewalsController extends Controller
 	}
 
 	/**
-	 * Listing. Filters travel in the query string so they survive after
-	 * managing a renewal from the list.
+	 * Listing. Opens on the pending ones (the old "Pendientes" screen); the
+	 * "all" view shows everything. Filters travel in the query string so they
+	 * survive after managing a renewal from the list.
 	 */
 	public function index(Request $request)
 	{
-		$filters = $request->validate([
-			'brand' => 'nullable|integer',
-			'status' => ['nullable', Rule::in(array_keys(config('renewals.statuses')))],
-			'month' => 'nullable|date_format:Y-m',
-			'start_date' => 'nullable|date_format:Y-m-d',
-			'final_date' => 'nullable|date_format:Y-m-d',
-		], [], $this->validationAttributes());
-
-		$query = Renewal::with(['brand', 'client', 'sale', 'document']);
-
-		if (! empty($filters['brand']))
-			$query->where('brand_id', $filters['brand']);
-
-		if (! empty($filters['status']))
-			$query->where('status', $filters['status']);
-
-		if (! empty($filters['month'])) {
-			$month = Carbon::createFromFormat('!Y-m', $filters['month']);
-			$query->whereBetween('renews_at', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()]);
-		}
-
-		if (! empty($filters['start_date']))
-			$query->whereDate('renews_at', '>=', $filters['start_date']);
-
-		if (! empty($filters['final_date']))
-			$query->whereDate('renews_at', '<=', $filters['final_date']);
-
-		$renewals = $query->orderBy('renews_at')->get();
-		$brands = Brand::orderBy('title')->get();
-
-		return view('admin.renewals.index', compact('renewals', 'brands', 'filters'));
-	}
-
-	/**
-	 * Clients to be contacted within the configured window.
-	 */
-	public function pending()
-	{
+		$filters = $this->filters($request);
 		$window = RenewalSetting::current()->window_days;
-		$renewals = Renewal::with(['brand', 'client', 'sale', 'document'])->dueWithin($window)->get();
 
-		return view('admin.renewals.pending', compact('renewals', 'window'));
+		$renewals = $this->filtered($filters, $window)->with(['brand', 'client', 'sale', 'document'])->get();
+		$brands = $this->brandOptions();
+		$clients = Client::withTrashed()->whereIn('id', Renewal::select('client_id'))->orderBy('title')->get();
+		$totals = ['pending' => Renewal::dueWithin($window)->count(), 'all' => Renewal::count()];
+
+		return view('admin.renewals.index', compact('renewals', 'brands', 'clients', 'filters', 'window', 'totals'));
 	}
 
 	/**
-	 * Full history of one client.
+	 * Excel with what the listing shows: one sheet per brand, like the
+	 * spreadsheet it replaces.
+	 */
+	public function export(Request $request)
+	{
+		$filters = $this->filters($request);
+		$renewals = $this->filtered($filters, RenewalSetting::current()->window_days)
+			->with(['brand', 'client', 'sale', 'document', 'events'])->get();
+
+		if ($renewals->isEmpty())
+			return back()->with('warning', 'No hay renovaciones para exportar con los filtros actuales.');
+
+		$name = 'renovaciones_' . ($filters['view'] === 'pending' ? 'pendientes_' : '') . Renewal::today()->format('Y-m-d') . '.xlsx';
+
+		return Excel::download(new RenewalsExport($renewals), $name);
+	}
+
+	/**
+	 * Full history of one client. The client is picked in "Avanzado".
 	 */
 	public function history(Request $request)
 	{
 		$clients = Client::withTrashed()->whereIn('id', Renewal::select('client_id'))->orderBy('title')->get();
 		$client = $request->client_id ? $clients->firstWhere('id', (int) $request->client_id) : null;
+
+		if (! $client)
+			return redirect()->route('admin.renewals.advanced');
 
 		$years = collect();
 		if ($client)
@@ -173,7 +164,7 @@ class RenewalsController extends Controller
 			return $this->service->changeStatus($renewal, $data['status']);
 		});
 
-		$response = back()->with('message', 'Gestión registrada para ' . $renewal->client_title . '.');
+		$response = back()->with('message', 'Gestión registrada para ' . $renewal->client_name . '.');
 
 		return $warning ? $response->with('warning', $warning) : $response;
 	}
@@ -235,6 +226,78 @@ class RenewalsController extends Controller
 			});
 
 		return response()->json($sales->merge($documents->values())->values());
+	}
+
+	protected function filters(Request $request): array
+	{
+		$filters = $request->validate([
+			'view' => 'nullable|in:pending,all',
+			'client' => 'nullable|integer',
+			'brand' => 'nullable|integer',
+			'status' => ['nullable', Rule::in(array_keys(config('renewals.statuses')))],
+			'month' => 'nullable|date_format:Y-m',
+			'start_date' => 'nullable|date_format:Y-m-d',
+			'final_date' => 'nullable|date_format:Y-m-d',
+		], [], $this->validationAttributes());
+
+		$filters['view'] = $filters['view'] ?? 'pending';
+
+		return $filters;
+	}
+
+	/**
+	 * Pending: the most urgent first. All: the most recent first.
+	 */
+	protected function filtered(array $filters, int $window)
+	{
+		$query = Renewal::query();
+
+		if ($filters['view'] === 'pending')
+			$query->dueWithin($window);
+		else
+			$query->orderByDesc('renews_at')->orderBy('client_title');
+
+		if (! empty($filters['client']))
+			$query->where('client_id', $filters['client']);
+
+		if (! empty($filters['brand']))
+			$query->where('brand_id', $filters['brand']);
+
+		if (! empty($filters['status']))
+			$query->where('status', $filters['status']);
+
+		if (! empty($filters['month'])) {
+			$month = Carbon::createFromFormat('!Y-m', $filters['month']);
+			$query->whereBetween('renews_at', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()]);
+		}
+
+		if (! empty($filters['start_date']))
+			$query->whereDate('renews_at', '>=', $filters['start_date']);
+
+		if (! empty($filters['final_date']))
+			$query->whereDate('renews_at', '<=', $filters['final_date']);
+
+		return $query;
+	}
+
+	/**
+	 * Brands for the filter: the ones with renewals first, most used on top,
+	 * each with its count. The rest go last, disabled.
+	 */
+	protected function brandOptions()
+	{
+		$totals = Renewal::groupBy('brand_id')->selectRaw('brand_id, count(*) as total')->pluck('total', 'brand_id');
+
+		return Brand::withTrashed()
+			->where(function ($q) use ($totals) {
+				$q->whereNull('deleted_at')->orWhereIn('id', $totals->keys());
+			})
+			->get()
+			->each(function ($brand) use ($totals) {
+				$brand->renewals_total = (int) ($totals[$brand->id] ?? 0);
+			})
+			->sortBy([['renewals_total', 'desc'], ['title', 'asc']])
+			->values();
 	}
 
 	protected function formData(Renewal $renewal): array
@@ -339,6 +402,9 @@ class RenewalsController extends Controller
 			'action' => 'acción',
 			'happened_at' => 'fecha',
 			'description' => 'observaciones',
+			'view' => 'vista',
+			'client' => 'cliente',
+			'brand' => 'marca',
 			'month' => 'mes',
 			'start_date' => 'desde',
 			'final_date' => 'hasta',

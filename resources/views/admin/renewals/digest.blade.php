@@ -5,7 +5,7 @@
 			<h1>Resumen del {{ $digest->digest_date->format('d/m/Y') }}</h1>
 			<p class="text-muted mb-0">{{ $digest->items_count }} renovaciones por gestionar al momento de generarse.</p>
 		</div>
-		<div class="col-md-4 text-md-right"><a href="{{ route('admin.renewals.digests.index') }}" class="btn btn-secondary">Volver</a></div>
+		<div class="col-md-4 text-md-right"><a href="{{ route('admin.renewals.advanced') }}#resumenes" class="btn btn-secondary">Volver</a></div>
 		<div class="col-12"><hr></div>
 	</div>
 	<div class="card">
@@ -17,7 +17,7 @@
 						@php $renewal = $current->get($item['id']); $then = config('renewals.statuses.' . $item['status']); @endphp
 						<tr>
 							<td>{{ date('d/m/Y', strtotime($item['renews_at'])) }}</td>
-							<td>{{ $item['client'] }}</td>
+							<td>{{ \App\Support\DisplayName::format($item['client']) }}</td>
 							<td>{{ $item['brand'] }}</td>
 							<td>{{ $item['product'] }}</td>
 							<td>{{ $item['quantity'] }}</td>

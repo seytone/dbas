@@ -1,4 +1,4 @@
-{{-- Tabla de renovaciones compartida por el listado y los pendientes. --}}
+{{-- Tabla de renovaciones del listado. --}}
 <div class="table-responsive">
 	<table class="table table-bordered table-striped table-hover datatable datatable-renewals">
 		<thead>
@@ -24,7 +24,7 @@
 						@include('admin.renewals._due')
 					</td>
 					<td>
-						<a href="{{ route('admin.renewals.history', ['client_id' => $renewal->client_id]) }}" title="Ver historial del cliente">{{ $renewal->client_title }}</a>
+						<a href="{{ route('admin.renewals.history', ['client_id' => $renewal->client_id]) }}" title="Ver historial del cliente">{{ $renewal->client_name }}</a>
 						<br><small class="text-muted">{{ $renewal->client_document }}</small>
 					</td>
 					<td>

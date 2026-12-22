@@ -42,6 +42,14 @@ class Client extends Model
 		return $this->hasMany(Quotation::class);
 	}
 
+	/**
+	 * Name and document for the renewals selectors, with the name normalized.
+	 */
+	public function getDisplayIdentification(): string
+	{
+		return \App\Support\DisplayName::format($this->title) . ' - ' . $this->document;
+	}
+
 	public function getIdentification()
 	{
 		return $this->title . ' - ' . $this->document;

@@ -17,7 +17,7 @@
 				<span class="badge badge-{{ $panelTotal ? 'danger' : 'success' }}">{{ $panelTotal }}</span>
 				<small class="text-muted ml-1">próximos {{ $panelWindow }} días y vencidas</small>
 			</span>
-			<a href="{{ route('admin.renewals.pending') }}" class="btn btn-sm btn-dark text-nowrap">Ver todas</a>
+			<a href="{{ route('admin.renewals.index') }}" class="btn btn-sm btn-dark text-nowrap">Ver todas</a>
 		</div>
 		@if($panelTotal)
 			<div class="table-responsive">
@@ -29,7 +29,7 @@
 						@foreach($panelRenewals as $renewal)
 							<tr>
 								<td class="pl-3 text-nowrap">{{ $renewal->renews_at->format('d/m/Y') }} @include('admin.renewals._due')</td>
-								<td>{{ $renewal->client_title }}</td>
+								<td>{{ $renewal->client_name }}</td>
 								<td>{{ $renewal->client->phone }}</td>
 								<td>{{ $renewal->brand->title }}</td>
 								<td>{{ $renewal->product_title }}</td>

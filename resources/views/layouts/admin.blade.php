@@ -74,7 +74,7 @@
 
         <div class="pull-right text-right px-3 text-nowrap">
         @can('manage_renewals')
-            <a class="mr-3 position-relative" href="{{ route('admin.renewals.digests.index') }}" title="Notificaciones de renovaciones">
+            <a class="mr-3 position-relative" href="{{ route('admin.renewals.advanced') }}#resumenes" title="Notificaciones de renovaciones">
                 <i class="fas fa-fw fa-bell"></i>
                 @if($renewalsUnread > 0)
                     <span class="badge badge-pill badge-danger">{{ $renewalsUnread }}</span>

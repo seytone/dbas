@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DisplayName;
 use App\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -137,6 +138,14 @@ class Renewal extends Model
 	public function getDaysLeftAttribute(): int
 	{
 		return static::today()->diffInDays($this->renews_at, false);
+	}
+
+	/**
+	 * Client name normalized for display (see DisplayName).
+	 */
+	public function getClientNameAttribute(): string
+	{
+		return DisplayName::format($this->client_title);
 	}
 
 	public function getStatusLabelAttribute(): string

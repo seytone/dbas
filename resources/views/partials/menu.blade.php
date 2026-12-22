@@ -90,46 +90,23 @@
 					</a>
 					<ul class="nav-dropdown-items">
 						<li class="nav-item">
-							<a href="{{ route('admin.renewals.pending') }}" class="nav-link {{ request()->is('admin/renewals/pending') ? 'active' : '' }}">
-								<i class="fa-fw fas fa-bell nav-icon ml-4"></i>
-								Pendientes
+							<a href="{{ route('admin.renewals.index') }}" class="nav-link {{ request()->routeIs('admin.renewals.index') ? 'active' : '' }}">
+								<i class="fa-fw fas fa-list-ul nav-icon ml-4"></i>
+								Listado
 								@if($renewalsPendingCount > 0)
-									<span class="badge badge-danger">{{ $renewalsPendingCount }}</span>
+									<span class="badge badge-danger" title="Pendientes por contactar">{{ $renewalsPendingCount }}</span>
 								@endif
 							</a>
 						</li>
 						<li class="nav-item">
-							<a href="{{ route('admin.renewals.index') }}" class="nav-link {{ request()->routeIs('admin.renewals.index') ? 'active' : '' }}">
-								<i class="fa-fw fas fa-list-ul nav-icon ml-4"></i>
-								Listado
+							<a href="{{ route('admin.renewals.advanced') }}" class="nav-link {{ request()->is('admin/renewals/advanced') || request()->is('admin/renewals/history') || request()->is('admin/renewals/digests*') ? 'active' : '' }}">
+								<i class="fa-fw fas fa-sliders-h nav-icon ml-4"></i>
+								Avanzado
+								@if($renewalsUnread > 0)
+									<span class="badge badge-info" title="Resúmenes sin leer">{{ $renewalsUnread }}</span>
+								@endif
 							</a>
 						</li>
-						<li class="nav-item">
-							<a href="{{ route('admin.renewals.history') }}" class="nav-link {{ request()->is('admin/renewals/history') ? 'active' : '' }}">
-								<i class="fa-fw fas fa-history nav-icon ml-4"></i>
-								Historial
-							</a>
-						</li>
-						<li class="nav-item">
-							<a href="{{ route('admin.renewals.digests.index') }}" class="nav-link {{ request()->is('admin/renewals/digests*') ? 'active' : '' }}">
-								<i class="fa-fw fas fa-inbox nav-icon ml-4"></i>
-								Resúmenes
-							</a>
-						</li>
-						@can('manage_renewals_config')
-							<li class="nav-item">
-								<a href="{{ route('admin.renewals.import.create') }}" class="nav-link {{ request()->is('admin/renewals/import*') ? 'active' : '' }}">
-									<i class="fa-fw fas fa-upload nav-icon ml-4"></i>
-									Importar
-								</a>
-							</li>
-							<li class="nav-item">
-								<a href="{{ route('admin.renewals.settings.edit') }}" class="nav-link {{ request()->is('admin/renewals/settings') ? 'active' : '' }}">
-									<i class="fa-fw fas fa-cog nav-icon ml-4"></i>
-									Configuración
-								</a>
-							</li>
-						@endcan
 					</ul>
 				</li>
 			@endcan
